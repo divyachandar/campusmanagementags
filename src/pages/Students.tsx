@@ -28,6 +28,7 @@ import {
 import {
   Add,
   Edit,
+  Delete,
   Search,
   Visibility,
   ViewList,
@@ -45,6 +46,155 @@ export const Students: React.FC = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
+  // Add/Edit Student State
+  const [openAddDialog, setOpenAddDialog] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  // Delete State
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+
+  const [formData, setFormData] = useState({
+    studentCode: '',
+    fullName: '',
+    email: '',
+    phone: '',
+    dateOfBirth: '',
+    address: '',
+    campusId: '',
+    departmentId: '',
+    courseId: '',
+    batch: '',
+    admissionDate: '',
+    guardianName: '',
+    guardianPhone: '',
+    guardianEmail: ''
+  });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const formatDateForInput = (dateString: string) => {
+    if (!dateString) return '';
+    return dateString.split('T')[0];
+  };
+
+  const resetForm = () => {
+    setFormData({
+      studentCode: '',
+      fullName: '',
+      email: '',
+      phone: '',
+      dateOfBirth: '',
+      address: '',
+      campusId: '',
+      departmentId: '',
+      courseId: '',
+      batch: '',
+      admissionDate: '',
+      guardianName: '',
+      guardianPhone: '',
+      guardianEmail: ''
+    });
+    setIsEditing(false);
+    setEditingId(null);
+  };
+
+  const handleOpenAdd = () => {
+    resetForm();
+    setOpenAddDialog(true);
+  };
+
+  const handleEditClick = (student: Student) => {
+    setIsEditing(true);
+    // Student.id is string from frontend mapping, but backend needs int ID for URL
+    setEditingId(parseInt(student.id));
+
+    setFormData({
+      studentCode: student.studentId, // mapped from studentCode
+      fullName: student.name,
+      email: student.email,
+      phone: student.phone,
+      dateOfBirth: formatDateForInput(student.dateOfBirth),
+      address: student.address,
+      campusId: student.campusId,
+      departmentId: student.departmentId,
+      courseId: student.courseId,
+      batch: student.batch,
+      admissionDate: formatDateForInput(student.admissionDate),
+      guardianName: student.guardianName || '',
+      guardianPhone: student.guardianPhone || '',
+      guardianEmail: student.guardianEmail || ''
+    });
+    setOpenAddDialog(true);
+  };
+
+  const handleDeleteClick = (student: Student) => {
+    setStudentToDelete(student);
+    setOpenDeleteDialog(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!studentToDelete) return;
+    try {
+      setLoading(true);
+      await axios.delete(`http://localhost:5011/api/student/${studentToDelete.id}`);
+      setOpenDeleteDialog(false);
+      setStudentToDelete(null);
+      fetchStudents();
+    } catch (err) {
+      console.error('Error deleting student:', err);
+      // Extract specific error message from backend if available
+      const errorMessage = (err as any).response?.data?.message || (err as any).message || 'Failed to delete student.';
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFormSubmit = async () => {
+    try {
+      setLoading(true);
+      const payload = {
+        StudentCode: formData.studentCode,
+        FullName: formData.fullName,
+        Email: formData.email,
+        Phone: formData.phone,
+        DateOfBirth: formData.dateOfBirth,
+        Address: formData.address,
+        CampusId: parseInt(formData.campusId) || 0,
+        DepartmentId: parseInt(formData.departmentId) || 0,
+        CourseId: parseInt(formData.courseId) || 0,
+        Batch: formData.batch,
+        AdmissionDate: formData.admissionDate,
+        Status: 'Active', // Default
+        GuardianName: formData.guardianName,
+        GuardianPhone: formData.guardianPhone,
+        GuardianEmail: formData.guardianEmail
+      };
+
+      console.log('Use this payload for debugging:', JSON.stringify(payload, null, 2));
+
+      if (isEditing && editingId) {
+        await axios.put(`http://localhost:5011/api/student/${editingId}`, payload);
+      } else {
+        await axios.post('http://localhost:5011/api/student', payload);
+      }
+
+      setOpenAddDialog(false);
+      fetchStudents();
+      resetForm();
+    } catch (err) {
+      console.error('Error saving student:', err);
+      setError('Failed to save student. Please check your inputs.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchStudents();
   }, []);
@@ -54,7 +204,30 @@ export const Students: React.FC = () => {
       setLoading(true);
       setError(null);
       const response = await axios.get('http://localhost:5011/api/student');
-      setStudents(response.data);
+
+      // Map backend data (StudentDto) to frontend interface (Student)
+      const mappedStudents: Student[] = Array.isArray(response.data)
+        ? response.data.map((item: any) => ({
+          id: item.studentId?.toString() || '',
+          studentId: item.studentCode || '',
+          name: item.fullName || '',
+          email: item.email || '',
+          phone: item.phone || '',
+          dateOfBirth: item.dateOfBirth || '',
+          address: item.address || '',
+          campusId: item.campusId?.toString() || '',
+          departmentId: item.departmentId?.toString() || '',
+          courseId: item.courseId?.toString() || '',
+          batch: item.batch || '',
+          admissionDate: item.admissionDate || '',
+          status: (item.status?.toLowerCase() as any) || 'active',
+          guardianName: item.guardianName,
+          guardianPhone: item.guardianPhone,
+          guardianEmail: item.guardianEmail,
+        }))
+        : [];
+
+      setStudents(mappedStudents);
     } catch (err) {
       setError('Failed to fetch students. Please check if the API is running.');
       console.error('Error fetching students:', err);
@@ -96,7 +269,7 @@ export const Students: React.FC = () => {
               Card View
             </Button>
           </ButtonGroup>
-          <Button variant="contained" startIcon={<Add />}>
+          <Button variant="contained" startIcon={<Add />} onClick={handleOpenAdd}>
             Add Student
           </Button>
         </Box>
@@ -167,8 +340,11 @@ export const Students: React.FC = () => {
                         <IconButton size="small" onClick={() => handleView(student)}>
                           <Visibility />
                         </IconButton>
-                        <IconButton size="small">
+                        <IconButton size="small" onClick={() => handleEditClick(student)}>
                           <Edit />
+                        </IconButton>
+                        <IconButton size="small" onClick={() => handleDeleteClick(student)} color="error">
+                          <Delete />
                         </IconButton>
                       </TableCell>
                     </TableRow>
@@ -219,8 +395,11 @@ export const Students: React.FC = () => {
                       <IconButton size="small" onClick={() => handleView(student)} color="primary">
                         <Visibility />
                       </IconButton>
-                      <IconButton size="small" color="primary">
+                      <IconButton size="small" color="primary" onClick={() => handleEditClick(student)}>
                         <Edit />
+                      </IconButton>
+                      <IconButton size="small" color="error" onClick={() => handleDeleteClick(student)}>
+                        <Delete />
                       </IconButton>
                     </Box>
                   </Card>
@@ -291,8 +470,83 @@ export const Students: React.FC = () => {
           <Button onClick={() => setOpenDialog(false)}>Close</Button>
         </DialogActions>
       </Dialog>
+
+      {/* Add/Edit Student Dialog */}
+      <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} maxWidth="md" fullWidth>
+        <DialogTitle>{isEditing ? 'Edit Student' : 'Add New Student'}</DialogTitle>
+        <DialogContent>
+          <Grid container spacing={2} sx={{ mt: 1 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Student Code" name="studentCode" value={formData.studentCode} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Full Name" name="fullName" value={formData.fullName} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Email" name="email" type="email" value={formData.email} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Phone" name="phone" value={formData.phone} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Date of Birth" name="dateOfBirth" type="date" InputLabelProps={{ shrink: true }} value={formData.dateOfBirth} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Admission Date" name="admissionDate" type="date" InputLabelProps={{ shrink: true }} value={formData.admissionDate} onChange={handleInputChange} required />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Address" name="address" value={formData.address} onChange={handleInputChange} multiline rows={2} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Batch" name="batch" value={formData.batch} onChange={handleInputChange} required />
+            </Grid>
+            {/* Numeric Inputs for Foreign Keys */}
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Campus ID" name="campusId" type="number" value={formData.campusId} onChange={handleInputChange} required helperText="Enter numeric ID" />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Department ID" name="departmentId" type="number" value={formData.departmentId} onChange={handleInputChange} required helperText="Enter numeric ID" />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Course ID" name="courseId" type="number" value={formData.courseId} onChange={handleInputChange} required helperText="Enter numeric ID" />
+            </Grid>
+
+            <Grid item xs={12}><Typography variant="subtitle1" sx={{ mt: 2 }}>Guardian Info</Typography></Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Guardian Name" name="guardianName" value={formData.guardianName} onChange={handleInputChange} />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Guardian Phone" name="guardianPhone" value={formData.guardianPhone} onChange={handleInputChange} />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Guardian Email" name="guardianEmail" value={formData.guardianEmail} onChange={handleInputChange} />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
+          <Button onClick={handleFormSubmit} variant="contained" color="primary">
+            {isEditing ? 'Update Student' : 'Save Student'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={openDeleteDialog} onClose={() => setOpenDeleteDialog(false)}>
+        <DialogTitle>Confirm Delete</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Are you sure you want to delete student <strong>{studentToDelete?.name}</strong>?
+            This action cannot be undone.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} color="error" variant="contained">
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };
-
-
