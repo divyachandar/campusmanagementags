@@ -156,8 +156,17 @@ export const Students: React.FC = () => {
   };
 
   const handleFormSubmit = async () => {
+    // Basic validation
+    if (!formData.studentCode || !formData.fullName || !formData.email || !formData.phone ||
+      !formData.dateOfBirth || !formData.campusId || !formData.departmentId || !formData.courseId ||
+      !formData.batch || !formData.admissionDate) {
+      setError('Please fill in all required fields.');
+      return;
+    }
+
     try {
       setLoading(true);
+      setError(null);
       const payload = {
         StudentCode: formData.studentCode,
         FullName: formData.fullName,
@@ -187,9 +196,10 @@ export const Students: React.FC = () => {
       setOpenAddDialog(false);
       fetchStudents();
       resetForm();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving student:', err);
-      setError('Failed to save student. Please check your inputs.');
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to save student. Please check your inputs.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

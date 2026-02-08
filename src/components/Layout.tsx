@@ -98,9 +98,7 @@ export const Layout: React.FC = () => {
   const drawer = (
     <Box>
       <Toolbar sx={{ bgcolor: 'primary.main', color: 'white' }}>
-        <Typography variant="h6" noWrap component="div">
-          CMS
-        </Typography>
+        <img src="/vinexlogo.jpeg" alt="Logo" style={{ height: 40, width: 'auto' }} />
       </Toolbar>
       <Divider />
       <List>
